@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Commute Comparator</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 15px;
+    background: #f5f7fb;
+}
+
+h1 {
+    text-align: center;
+    font-size: 22px;
+}
+
+.sub {
+    text-align: center;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 15px;
+}
+
+.card {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+label {
+    font-size: 12px;
+    font-weight: bold;
+    display: block;
+    margin-top: 8px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 6px 0 12px;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+    font-size: 14px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: none;
+    background: #2d6cdf;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.big {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.warning {
+    background: #fff3cd;
+    padding: 10px;
+    border-radius: 10px;
+    margin-top: 10px;
+    font-size: 13px;
+}
+
+.share {
+    border: 2px dashed #ccc;
+    padding: 14px;
+    border-radius: 10px;
+    margin-top: 15px;
+    background: white;
+    font-size: 13px;
+}
+
+.suggestBox {
+    position: relative;
+}
+
+.suggestions {
+    position: absolute;
+    background: white;
+    border: 1px solid #ddd;
+    width: 100%;
+    z-index: 10;
+    border-radius: 8px;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.suggestions div {
+    padding: 10px;
+    cursor: pointer;
+}
+
+.suggestions div:hover {
+    background: #f0f0f0;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Job Commute Comparator</h1>
+<div class="sub">Real salary after tax + commute cost + life time lost</div>
+
+<div class="card">
+<h3>Settings</h3>
+
+<label>Days per week</label>
+<input id="daysPerWeek" type="number" value="5">
+
+<label>Holiday entitlement (UK avg)</label>
+<input id="holidays" type="number" value="25">
+</div>
+
+<!-- JOB A -->
+<div class="card">
+
+<h3>Job A</h3>
+
+<label>From</label>
+<div class="suggestBox">
+<input id="fromA" oninput="suggest('fromA')" placeholder="e.g. Derby">
+<div id="fromA_s" class="suggestions"></div>
+</div>
+
+<label>To</label>
+<div class="suggestBox">
+<input id="toA" oninput="suggest('toA')" placeholder="e.g. Birmingham">
+<div id="toA_s" class="suggestions"></div>
+</div>
+
+<label>Gross salary (£)</label>
+<input id="salaryA" type="number">
+
+<select id="fuelTypeA">
+<option value="petrol">Petrol</option>
+<option value="diesel">Diesel</option>
+<option value="electric">Electric</option>
+</select>
+
+<input id="effA" type="number" value="45">
+
+<select id="returnA">
+<option value="yes">Return</option>
+<option value="no">One way</option>
+</select>
+
+</div>
+
+<!-- JOB B -->
+<div class="card">
+
+<h3>Job B</h3>
+
+<label>From</label>
+<div class="suggestBox">
+<input id="fromB" oninput="suggest('fromB')" placeholder="e.g. Derby">
+<div id="fromB_s" class="suggestions"></div>
+</div>
+
+<label>To</label>
+<div class="suggestBox">
+<input id="toB" oninput="suggest('toB')" placeholder="e.g. Nottingham">
+<div id="toB_s" class="suggestions"></div>
+</div>
+
+<label>Gross salary (£)</label>
+<input id="salaryB" type="number">
+
+<select id="fuelTypeB">
+<option value="petrol">Petrol</option>
+<option value="diesel">Diesel</option>
+<option value="electric">Electric</option>
+</select>
+
+<input id="effB" type="number" value="45">
+
+<select id="returnB">
+<option value="yes">Return</option>
+<option value="no">One way</option>
+</select>
+
+</div>
+
+<button onclick="compareJobs()">COMPARE JOBS</button>
+
+<div id="result"></div>
+
+<script>
+
+/* ---------------- SMART UK SUGGESTIONS ---------------- */
+
+const ukPlaces = [
+"London","Birmingham","Manchester","Liverpool","Leeds","Sheffield",
+"Nottingham","Derby","Bristol","Bath","Oxford","Cambridge","Cardiff",
+"Glasgow","Edinburgh","Leicester","Coventry","Stoke","Newcastle"
+];
+
+function suggest(id){
+
+let input = document.getElementById(id);
+let box = document.getElementById(id+"_s");
+
+let val = input.value.toLowerCase();
+
+if(val.length < 2){
+box.innerHTML = "";
+return;
+}
+
+/* fuzzy match (handles spelling mistakes like baaaa → bath) */
+let matches = ukPlaces.filter(p =>
+p.toLowerCase().includes(val) ||
+levenshtein(p.toLowerCase(), val) <= 2
+);
+
+box.innerHTML = matches.slice(0,6).map(m =>
+`<div onclick="selectPlace('${id}','${m}')">${m}</div>`
+).join("");
+
+}
+
+function selectPlace(id,val){
+document.getElementById(id).value = val;
+document.getElementById(id+"_s").innerHTML = "";
+}
+
+/* simple spelling distance (LEVENSHTEIN LIGHT) */
+function levenshtein(a,b){
+let matrix=[];
+for(let i=0;i<=b.length;i++){matrix[i]=[i];}
+for(let j=0;j<=a.length;j++){matrix[0][j]=j;}
+
+for(let i=1;i<=b.length;i++){
+for(let j=1;j<=a.length;j++){
+if(b.charAt(i-1)==a.charAt(j-1)){
+matrix[i][j]=matrix[i-1][j-1];
+} else {
+matrix[i][j]=Math.min(
+matrix[i-1][j-1]+1,
+matrix[i][j-1]+1,
+matrix[i-1][j]+1
+);
+}
+}
+}
+return matrix[b.length][a.length];
+}
+
+/* ---------------- GEOCODE (SAFE FALLBACK) ---------------- */
+
+async function geocode(place){
+
+if(!place) return null;
+
+let res = await fetch(
+"https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
+encodeURIComponent(place + ", UK")
+);
+
+let data = await res.json();
+
+if(!data?.length){
+/* fallback without UK suffix */
+let res2 = await fetch(
+"https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
+encodeURIComponent(place)
+);
+let data2 = await res2.json();
+if(!data2?.length) return null;
+
+return {lat:data2[0].lat, lon:data2[0].lon};
+}
+
+return {lat:data[0].lat, lon:data[0].lon};
+}
+
+/* ---------------- ROUTE ---------------- */
+
+async function getRoute(from,to){
+let r = await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=false`);
+let d = await r.json();
+return d.routes?.[0] || null;
+}
+
+/* ---------------- TAX (UNCHANGED) ---------------- */
+
+function taxBreakdown(salary){
+let allowance = 12570;
+let taxable = Math.max(0, salary - allowance);
+
+let tax = taxable <= 37700
+? taxable * 0.20
+: (37700 * 0.20) + ((taxable - 37700) * 0.40);
+
+let ni = salary * 0.08;
+
+return { tax, ni, net: salary - tax - ni };
+}
+
+/* ---------------- FUEL (UNCHANGED) ---------------- */
+
+function fuelCost(miles,eff,type){
+let price = type==="electric"?0.3:(type==="diesel"?1.55:1.45);
+return type==="electric"
+?(miles/eff)*price
+:(miles/eff)*4.546*price;
+}
+
+/* ---------------- CORE (UNCHANGED OUTPUT) ---------------- */
+
+async function calculateJob(fromText,toText,salary,eff,fuelType,ret){
+
+let from = await geocode(fromText);
+let to = await geocode(toText);
+
+if(!from || !to) throw new Error("Location not found");
+
+let route = await getRoute(from,to);
+
+let miles = (route.distance/1000)*0.621371;
+let mins = route.duration/60;
+
+if(ret==="yes"){miles*=2;mins*=2;}
+
+let daysPerWeek = +document.getElementById("daysPerWeek").value;
+let holidays = +document.getElementById("holidays").value;
+
+let workingDays = (daysPerWeek*52)-holidays;
+
+let tax = taxBreakdown(salary);
+let fuel = fuelCost(miles,eff,fuelType)*workingDays;
+
+let hours = (mins*workingDays)/60;
+
+return {
+salary,
+net: tax.net,
+final: tax.net - fuel,
+hours
+};
+}
+
+/* ---------------- FORMAT ---------------- */
+
+function weeks(hours){
+return (hours / 40).toFixed(1);
+}
+
+/* ---------------- COMPARE (UNCHANGED OUTPUT STYLE) ---------------- */
+
+async function compareJobs(){
+
+let result = document.getElementById("result");
+result.innerHTML = "Calculating...";
+
+try{
+
+let A = await calculateJob(fromA.value,toA.value,+salaryA.value,effA.value,fuelTypeA.value,returnA.value);
+let B = await calculateJob(fromB.value,toB.value,+salaryB.value,effB.value,fuelTypeB.value,returnB.value);
+
+let winA = A.final > B.final;
+let diff = Math.abs(A.final - B.final);
+
+result.innerHTML = `
+
+<div class="card">
+<div class="big">${winA ? "🏆 Job A wins" : "🏆 Job B wins"} by £${diff.toFixed(0)}</div>
+</div>
+
+<div class="card">
+<h3>Job A Breakdown</h3>
+From: ${fromA.value} → ${toA.value}<br>
+Salary entered: £${salaryA.value}<br>
+After tax: £${A.net.toFixed(0)}<br>
+After commute: £${A.final.toFixed(0)}<br>
+
+<div class="warning">
+⚠️ Commute cost: ~${weeks(A.hours)} weeks/year of your life
+</div>
+</div>
+
+<div class="card">
+<h3>Job B Breakdown</h3>
+From: ${fromB.value} → ${toB.value}<br>
+Salary entered: £${salaryB.value}<br>
+After tax: £${B.net.toFixed(0)}<br>
+After commute: £${B.final.toFixed(0)}<br>
+
+<div class="warning">
+⚠️ Commute cost: ~${weeks(B.hours)} weeks/year of your life
+</div>
+</div>
+
+<div class="share">
+
+<b>📊 Full Job Comparison Report</b><br><br>
+
+🏁 Winner: ${winA ? "Job A" : "Job B"}<br>
+💷 Difference: £${diff.toFixed(0)} per year<br><br>
+
+⏳ Life impact:<br>
+You lose between <b>${weeks(A.hours)} and ${weeks(B.hours)} weeks per year</b> commuting.<br><br>
+
+</div>
+
+`;
+
+}catch(e){
+result.innerHTML = `<div class="card">${e.message}</div>`;
+}
+
+}
+
+</script>
+
+</body>
+</html>
